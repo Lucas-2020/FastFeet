@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  DELIVERYPERSON
+}
+
+model User {
+  id       String   @id @default(uuid())
+  name     String
+  cpf      String   @unique
+  password String
+  role     UserRole @default(DELIVERYPERSON)
+
+  createdReceivers Receiver[] @relation("ReceiverAdmin")
+  assignedOrders   Order[]    @relation("OrderTransporter")
+
+  @@index([role])
+  @@map("users")
+}
+
+model Receiver {
+  id           String @id @default(uuid())
+  adminId      String @map("admin_id")
+  name         String
+  phone        String
+  cep          String
+  address      String
+  number       String
+  neighborhood String
+  city         String
+  state        String
+
+  admin         User           @relation("ReceiverAdmin", fields: [adminId], references: [id], onDelete: Restrict)
+  orders        Order[]
+  notifications Notification[]
+
+  @@index([adminId])
+  @@index([city, state])
+  @@map("receivers")
+}
+
+model Order {
+  id             String    @id @default(uuid())
+  transporterId  String?   @map("transporter_id")
+  receiverId     String    @map("receiver_id")
+  product        String
+  postingDate    DateTime  @default(now()) @map("posting_date")
+  withdrawalDate DateTime? @map("withdrawal_date")
+  deliveryDate   DateTime? @map("delivery_date")
+  returnDate     DateTime? @map("return_date")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime? @updatedAt @map("updated_at")
+
+  transporter User?             @relation("OrderTransporter", fields: [transporterId], references: [id], onDelete: SetNull)
+  receiver    Receiver          @relation(fields: [receiverId], references: [id], onDelete: Restrict)
+  attachments OrderAttachment[]
+
+  @@index([transporterId])
+  @@index([receiverId])
+  @@index([postingDate])
+  @@index([withdrawalDate])
+  @@index([deliveryDate])
+  @@index([returnDate])
+  @@map("orders")
+}
+
+model Attachment {
+  id        String   @id @default(uuid())
+  title     String
+  url       String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  orders OrderAttachment[]
+
+  @@map("attachments")
+}
+
+model OrderAttachment {
+  orderId      String @map("order_id")
+  attachmentId String @map("attachment_id")
+
+  order      Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+
+  @@id([orderId, attachmentId])
+  @@index([attachmentId])
+  @@map("order_attachments")
+}
+
+model Notification {
+  id          String    @id @default(uuid())
+  recipientId String    @map("recipient_id")
+  title       String
+  content     String
+  createdAt   DateTime  @default(now()) @map("created_at")
+  readAt      DateTime? @map("read_at")
+
+  recipient Receiver @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+
+  @@index([recipientId])
+  @@index([readAt])
+  @@map("notifications")
+}
